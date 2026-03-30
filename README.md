@@ -1,10 +1,32 @@
-# 3PD React App
+# 3PD React Starter Kit
 
-A React micro-frontend with a data layer, deployed as a Drupal block module.
+A starter kit for building React micro-frontend applications that deploy as Drupal block modules inside the HUDX platform.
 
-- **Frontend:** React + Vite — full SPA with client-side routing
-- **Local backend:** Express + SQLite — handles API requests during development
-- **Deployed:** API routes handled by a generated PHP controller in Drupal. No separate server needed in production.
+## What is this?
+
+HUDX is a Drupal-based platform. Third-party developers (3PDs) extend it by building self-contained applications using one of the 3PD starter kits. Each app gets packaged as a Drupal module — no Drupal development experience required.
+
+This starter is for apps that need a **full interactive React UI with a data layer** (forms, dynamic content, saved state). The app runs inside a Drupal block on any page.
+
+**When to use this starter:**
+- You need React with client-side routing and state
+- Your app reads and writes data (forms, submissions, history)
+- You need a persistent data store
+
+**When to use a different starter:**
+- Display-only content from Drupal → use the [Astro Static starter](https://github.com/sweimer/3PD---Astro-Static-Starter-Kit)
+- Simple forms with Astro → use the [Astro Forms starter](https://github.com/sweimer/3PD---Astro-Forms-Starter-Kit)
+
+---
+
+## How it works
+
+| Environment | Frontend | API | Data |
+|---|---|---|---|
+| Local dev | React (Vite) at `localhost:5173` | Express at `localhost:4000` | SQLite file |
+| Deployed in Drupal | React bundle loaded as a Drupal library | PHP controller (auto-generated) | Drupal MySQL DB |
+
+You build and test locally against Express + SQLite. When ready, one CLI command builds and packages everything as a Drupal module. The HUDX team installs it.
 
 ---
 
@@ -12,93 +34,44 @@ A React micro-frontend with a data layer, deployed as a Drupal block module.
 
 - Node.js v20+
 - npm
+- The 3PD CLI — see [3pd-ide](https://github.com/sweimer/sandbox-glazed) for installation instructions
 
-You do **not** need Drupal, Lando, or Docker locally.
+You do **not** need Drupal, Lando, or Docker to develop locally.
 
 ---
 
-## Setup
+## Getting started
+
+**1. Get the starter**
+
+Your HUDX project lead will scaffold your app using the 3PD CLI. If you are cloning this repo directly to explore:
 
 ```bash
+git clone https://github.com/sweimer/3PD---React-Starter-Kit.git my-app
+cd my-app
 npm install
-```
-
-Copy `.env.example` to `.env` (already done if your app was scaffolded with `3pd react app`):
-
-```bash
 cp .env.example .env
 ```
 
-The `.env` file should already have `APP_SLUG` and `VITE_APP_SLUG` set. Do not edit these manually.
+**2. Pull current data** (if your app is already deployed)
 
----
-
-## Before you start — pull current data
-
-Always pull the latest data from the shared Drupal environment before starting work. This syncs your local SQLite with whatever is currently in the deployed app.
+Sync your local SQLite with live data before starting work:
 
 ```bash
 3pd react db pull
 ```
 
-Then start the dev server:
+**3. Start the dev server**
 
 ```bash
 npm run dev
 ```
 
-If the dev server was already running when you ran `db pull`, restart it:
-
-```bash
-# Kill the Express process on port 4000, then restart
-lsof -ti:4000 | xargs kill -9
-npm run dev
-```
-
----
-
-## Dev workflow
-
-```bash
-npm run dev
-```
-
-Starts two servers concurrently:
+Opens two servers:
 - **React (Vite)** at `http://localhost:5173` — your app UI
-- **Express** at `http://127.0.0.1:4000` — local API for data
+- **Express** at `http://127.0.0.1:4000` — local API
 
-Edit files in `src/` freely — hot reload is active.
-
-Individual servers (for debugging):
-```bash
-npm run dev:client   # Vite only
-npm run dev:server   # Express only
-```
-
----
-
-## Packaging the Drupal module
-
-When your feature is ready:
-
-```bash
-3pd react module
-```
-
-This builds the React app and packages it as a Drupal module folder inside your app directory. Commit that folder and push your feature branch. The HUDX team handles installation into Drupal.
-
-> **Note:** Do not run `3pd react module --install` — that flag is for HUDX internal use only and requires access to the Drupal codebase.
-
----
-
-## How data works
-
-| Environment | API handled by | Data stored in |
-|---|---|---|
-| Local dev (`npm run dev`) | Express server | `server/db/app.sqlite` |
-| Deployed in Drupal | Generated PHP controller | Drupal's MySQL DB |
-
-The SQLite file is gitignored. Data flows **from Pantheon → your local SQLite** via `3pd react db pull`. It flows **from local SQLite → Pantheon** via `3pd react module --install` (HUDX internal only, baked into `data/seed.json`).
+Edit files in `src/` — hot reload is active.
 
 ---
 
@@ -107,24 +80,41 @@ The SQLite file is gitignored. Data flows **from Pantheon → your local SQLite*
 ```
 your-app/
 ├── src/
-│   ├── main.jsx            ← React entry point
-│   ├── App.jsx             ← Root component (MemoryRouter)
+│   ├── main.jsx            ← React entry point (do not edit the mount logic)
+│   ├── App.jsx             ← Root component — use MemoryRouter, not BrowserRouter
 │   └── pages/
-│       └── Home.jsx        ← your app UI
+│       └── Home.jsx        ← Start here — your app UI
 ├── server/
 │   ├── server.js           ← Express API (local dev only)
 │   └── db/
-│       ├── schema.sql      ← table definition
-│       └── app.sqlite      ← local data (gitignored)
-├── .env                    ← local config (gitignored)
-├── .env.example            ← template
+│       ├── schema.sql      ← Define your data table here
+│       └── app.sqlite      ← Local data (gitignored)
+├── .env                    ← Local config (gitignored)
+├── .env.example            ← Commit this — no secrets
 └── package.json
 ```
 
+**Where to start building:** `src/pages/Home.jsx` for the UI, `server/db/schema.sql` for your data shape, `server/routes/submissions.js` for your API endpoints.
+
 ---
 
-## Notes
+## Packaging for Drupal
 
-- React uses `VITE_` prefix for client-exposed env vars (not `PUBLIC_` which is Astro's prefix).
-- `BrowserRouter` breaks inside Drupal blocks. The module generator automatically replaces it with `MemoryRouter` — do not use `BrowserRouter` in `App.jsx`.
-- The Express server binds to `127.0.0.1` only (not `0.0.0.0`). It is not a public service.
+When your feature is ready to hand off:
+
+```bash
+3pd react module
+```
+
+This builds the React app and generates a Drupal module folder in your app directory. Commit that folder and push your feature branch. The HUDX team handles installation.
+
+> **Do not run** `3pd react module --install` — that flag requires internal Drupal access and is for HUDX team use only.
+
+---
+
+## Important gotchas
+
+- **Use `MemoryRouter`, not `BrowserRouter`.** BrowserRouter breaks when the app is embedded in a Drupal block. The module generator enforces this automatically but do not add BrowserRouter in your code.
+- **Do not edit `APP_SLUG` in `.env`.** It is set when your app is scaffolded and must stay consistent.
+- **`VITE_` prefix is required** for any env var you need in the React frontend (e.g. `VITE_API_BASE_URL`).
+- **The Express server is local only.** In production, API routes are handled by an auto-generated PHP controller. Keep your Express routes simple and matching the PHP controller's expected interface.
